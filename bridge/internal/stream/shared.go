@@ -82,6 +82,9 @@ type sharedPhysical struct {
 	// it (the CW700S): the wide picture always starts first and anchors the lens
 	// tags, and setLenses then asks for the pictures the sessions want.
 	switched bool
+	// Whether the telephoto has been switched on (and the zoom set for it), so
+	// the camera can be put back at 1x when nobody watches it any more.
+	teleOn bool
 
 	// The tag the initial lens's pictures carry, learnt from the stream rather
 	// than assumed, and the anchor everything else is told apart from.
@@ -236,9 +239,18 @@ func (p *sharedPhysical) switchWhenAnchored() {
 	_ = p.setLenses()
 }
 
-// setLenses asks a switched camera for the pictures its sessions watch, the
-// others off. The wide picture alone is what a start gives, so nothing is
-// sent for it.
+// setLenses asks a switched camera for the pictures its sessions watch.
+//
+// For the telephoto it does what Mi Home's plugin does when the zoom passes
+// 2.8x: ask for both pictures with the stream control request, keeping the
+// wide one on, then set the zoom to 2.8x, which is what wakes the telephoto
+// sensor. Asking for the telephoto alone ({-1,5}) without the zoom turned the
+// wide picture off and brought nothing in its place (issue #19 diagnostics).
+// The wide picture's frames simply drop when no tile watches it.
+//
+// When the last telephoto viewer leaves, the camera goes back to the wide
+// picture at 1x. The wide picture alone is what a start gives, so nothing is
+// sent for it otherwise.
 func (p *sharedPhysical) setLenses() error {
 	p.mu.Lock()
 	var want [2]bool
@@ -246,17 +258,38 @@ func (p *sharedPhysical) setLenses() error {
 		want[lane] = true
 	}
 	quality := p.quality
+	teleOn := p.teleOn
 	p.mu.Unlock()
 
 	if !want[1] {
-		return nil
+		if !teleOn {
+			return nil
+		}
+		err := p.client.SetLenses(quality[0], miss.LensOff)
+		_ = p.client.SetZoom(wideZoom)
+		p.mu.Lock()
+		p.teleOn = false
+		p.mu.Unlock()
+		return err
 	}
-	primary := miss.LensOff
-	if want[0] {
-		primary = quality[0]
+	if err := p.client.SetLenses(quality[0], quality[1]); err != nil {
+		return err
 	}
-	return p.client.SetLenses(primary, quality[1])
+	if err := p.client.SetZoom(telephotoZoom); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	p.teleOn = true
+	p.mu.Unlock()
+	return nil
 }
+
+// The zoom, in tenths, that Mi Home's plugin switches the CW700S to its
+// telephoto at (getHLCameraMediumZoomScale, 2.8x), and its 1x.
+const (
+	telephotoZoom = 28
+	wideZoom      = 10
+)
 
 // attachSwitched adds a session to a switched camera's connection and asks
 // for the pictures that now have a viewer.
@@ -611,6 +644,10 @@ func (p *sharedPhysical) detach(session *Session) {
 
 	if last {
 		p.finish()
+		return
+	}
+	if p.switched {
+		_ = p.setLenses()
 	}
 }
 
@@ -628,6 +665,13 @@ func (p *sharedPhysical) finish() {
 	p.endOnce.Do(func() { close(p.ended) })
 	p.pool.remove(p.key, p)
 	p.shutdownOnce.Do(func() {
+		p.mu.Lock()
+		restoreZoom := p.switched && p.teleOn
+		p.mu.Unlock()
+		if restoreZoom {
+			// Leave the camera at 1x, as Mi Home expects to find it.
+			_ = p.client.SetZoom(wideZoom)
+		}
 		_ = p.client.StopMedia()
 		_ = p.client.Close()
 	})
