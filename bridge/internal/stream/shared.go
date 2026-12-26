@@ -78,6 +78,10 @@ type sharedPhysical struct {
 	initial int
 	dual    bool
 	closed  bool
+	// The telephoto is switched on in a running stream instead of started with
+	// it (the CW700S): the wide picture always starts first and anchors the lens
+	// tags, and setLenses then asks for the pictures the sessions want.
+	switched bool
 
 	// The tag the initial lens's pictures carry, learnt from the stream rather
 	// than assumed, and the anchor everything else is told apart from.
@@ -163,18 +167,25 @@ func newSharedPhysical(
 		return nil, nil, err
 	}
 
-	if err = client.StartMedia(cfg.Channel, cfg.Quality, cfg.Audio); err != nil {
+	lane := lensLane(cfg.Channel)
+	switched := lensesBySwitch(cfg.Model)
+	startChannel, initial := cfg.Channel, lane
+	if switched {
+		startChannel, initial = "0", 0
+	}
+
+	if err = client.StartMedia(startChannel, cfg.Quality, cfg.Audio); err != nil {
 		_ = client.Close()
 		return nil, nil, fmt.Errorf("stream: start media: %w", err)
 	}
 
-	lane := lensLane(cfg.Channel)
 	physical := &sharedPhysical{
 		pool:          pool,
 		key:           key,
 		client:        client,
 		sessions:      make(map[*Session]int),
-		initial:       lane,
+		initial:       initial,
+		switched:      switched,
 		wantAudio:     cfg.Audio,
 		audioSeen:     !cfg.Audio,
 		audioDeadline: time.Now().Add(audioGrace),
@@ -198,6 +209,97 @@ func (p *sharedPhysical) start() {
 	// queue, so two pumps would each take half a transfer's chunks and neither
 	// could rebuild anything.
 	go rdtPump(p.client, p.ended, p.deliverRDT, p.scrapePlain, p.noteTap, &p.rdtReset)
+
+	if p.switched {
+		go p.switchWhenAnchored()
+	}
+}
+
+// lensesBySwitch reports cameras whose second picture is switched on with the
+// stream control request rather than started: the CW700S, which Mi Home's
+// plugin (1021735) treats as the CW400 Pro overseas model. Not yet measured on
+// hardware.
+func lensesBySwitch(model string) bool {
+	return model == miss.Model700SA
+}
+
+// switchWhenAnchored asks for the wanted pictures once the wide picture's
+// first packet has anchored the lens tags.
+func (p *sharedPhysical) switchWhenAnchored() {
+	select {
+	case <-p.firstVideo:
+	case <-p.ended:
+		return
+	case <-time.After(dualAttachTimeout):
+		return
+	}
+	_ = p.setLenses()
+}
+
+// setLenses asks a switched camera for the pictures its sessions watch, the
+// others off. The wide picture alone is what a start gives, so nothing is
+// sent for it.
+func (p *sharedPhysical) setLenses() error {
+	p.mu.Lock()
+	var want [2]bool
+	for _, lane := range p.sessions {
+		want[lane] = true
+	}
+	quality := p.quality
+	p.mu.Unlock()
+
+	if !want[1] {
+		return nil
+	}
+	primary := miss.LensOff
+	if want[0] {
+		primary = quality[0]
+	}
+	return p.client.SetLenses(primary, quality[1])
+}
+
+// attachSwitched adds a session to a switched camera's connection and asks
+// for the pictures that now have a viewer.
+func (p *sharedPhysical) attachSwitched(cfg Config) (*Session, error) {
+	select {
+	case <-p.firstVideo:
+	case <-p.ended:
+		return nil, ErrClosed
+	case <-time.After(dualAttachTimeout):
+		return nil, fmt.Errorf("stream: no video arrived before switching lenses")
+	}
+
+	lane := lensLane(cfg.Channel)
+
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return nil, ErrClosed
+	}
+	session := p.newSession(cfg, lane)
+	p.sessions[session] = lane
+	p.quality[lane] = cfg.Quality
+	p.channel[lane] = cfg.Channel
+	oldWantAudio := p.wantAudio
+	p.wantAudio = p.anyWantAudioLocked()
+	if cfg.Audio && !oldWantAudio {
+		p.audioSeen = false
+		p.audioAsked = false
+		p.audioDeadline = time.Now().Add(audioGrace)
+	}
+	p.dual = p.hasBothLanesLocked()
+	p.mu.Unlock()
+
+	if err := p.setLenses(); err != nil {
+		p.mu.Lock()
+		delete(p.sessions, session)
+		p.wantAudio = p.anyWantAudioLocked()
+		p.dual = p.hasBothLanesLocked()
+		p.mu.Unlock()
+		session.end(err)
+		return nil, fmt.Errorf("stream: switch lenses: %w", err)
+	}
+	return session, nil
 }
 
 // deliverRDT hands the pump's output to every session on this connection.
@@ -262,6 +364,10 @@ const dualAttachTimeout = 5 * time.Second
 func (p *sharedPhysical) attach(cfg Config) (*Session, error) {
 	p.upgradeMu.Lock()
 	defer p.upgradeMu.Unlock()
+
+	if p.switched {
+		return p.attachSwitched(cfg)
+	}
 
 	lane := lensLane(cfg.Channel)
 
@@ -354,6 +460,18 @@ func (p *sharedPhysical) resumeLive() error {
 	dual, initial := p.dual, p.initial
 	quality, channel, audio := p.quality, p.channel, p.wantAudio
 	p.mu.Unlock()
+
+	if p.switched {
+		// As at the start: the wide picture, then the telephoto switched on.
+		if err := p.client.StartMedia("0", quality[0], audio); err != nil {
+			return fmt.Errorf("stream: ask for the live picture again: %w", err)
+		}
+		time.Sleep(resumeLiveGap)
+		if err := p.setLenses(); err != nil {
+			return fmt.Errorf("stream: switch the telephoto back on: %w", err)
+		}
+		return nil
+	}
 
 	var err error
 	if dual {
