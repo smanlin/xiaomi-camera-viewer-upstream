@@ -87,6 +87,21 @@ int main() {
         assert(!cw400.fastSpeeds);
     }
 
+    // CW700S: a second live lens (the telephoto), but one recording on channel
+    // 0, played with the 2K Pro's request shape over TCP.
+    assert(xv::offersSecondLens("isa.camera.700sa"));
+    assert(!isDualLens("isa.camera.700sa"));
+    assert(sdRecordingChannel("isa.camera.700sa", "1") == 0);
+    assert(supportsSdPlayback("isa.camera.700sa"));
+    {
+        const xv::SdPlaybackQuirks cw700s = xv::sdPlaybackQuirks("isa.camera.700sa");
+        assert(cw700s.transport == "tcp");
+        assert(!cw700s.autoSwitchToLive && cw700s.seeksInClip && cw700s.fastSpeeds);
+        assert(!cw700s.resumeLiveOnStop && !cw700s.eventKinds);
+    }
+    assert(xv::offersSecondLens("isa.camera.500dh"));
+    assert(!xv::offersSecondLens("chuangmi.camera.021a04"));
+
     assert(isC500("mxiang.camera.c500en"));
     assert(hasMotor("mxiang.camera.c500en"));
     assert(!hasMotor("xiaomi.camera.unverified"));
