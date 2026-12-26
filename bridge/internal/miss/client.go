@@ -233,8 +233,8 @@ func (c *Client) StartMediaBoth(primaryQuality, secondaryQuality string, audio b
 // SetLenses changes which pictures a running stream carries, with the stream
 // control request (0x109) rather than a new start. "-1" turns a picture off.
 // Mi Home's plugin for the CW700S starts the wide picture alone and turns the
-// telephoto on this way, {"videoquality":-1,"videoquality2":5} for the
-// telephoto alone; a start that asks for the telephoto is not honoured.
+// telephoto on this way, together with SetZoom past 2.8x; a start that asks
+// for the telephoto is not honoured, and neither is this without the zoom.
 func (c *Client) SetLenses(primaryQuality, secondaryQuality string) error {
 	return c.writeCommand(command(cmdStreamCtrlReq, lensesBody(c.model, primaryQuality, secondaryQuality)))
 }
@@ -251,6 +251,17 @@ func lensesBody(model, primaryQuality, secondaryQuality string) string {
 
 // LensOff is the quality that turns a picture off in SetLenses.
 const LensOff = "-1"
+
+// SetZoom sets a hybrid-zoom camera's zoom, in tenths: 10 is 1x. Mi Home's
+// plugin for the CW700S (firmware 21 and later) sends this as command 530
+// ({"value":28} at 2.8x), and only past 2.8x does the telephoto sensor give a
+// picture; the stream control request alone turned the wide picture off and
+// brought nothing in its place (issue #19 diagnostics).
+func (c *Client) SetZoom(tenths int) error {
+	return c.writeCommand(command(cmdZoomReq, fmt.Sprintf(`{"value":%d}`, tenths)))
+}
+
+const cmdZoomReq = 530 // 0x212; 531 reads the zoom back
 
 func mediaStartBody(model, channel, quality, secondaryQuality string, audio bool) string {
 	quality = resolveQuality(model, quality)
