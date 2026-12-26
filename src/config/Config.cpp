@@ -179,7 +179,7 @@ bool supportsSdPlayback(const std::string& model) {
            model.find("cw501d") != std::string::npos ||
            model == "mxiang.camera.moc006" ||
            isC400(model) || isC301(model) || isC701(model) || isPtz2kPro(model) ||
-           isAw200(model);
+           isAw200(model) || isCw700s(model);
 }
 
 SdPlaybackQuirks sdPlaybackQuirks(const std::string& model) {
@@ -201,6 +201,13 @@ SdPlaybackQuirks sdPlaybackQuirks(const std::string& model) {
         quirks.resumeLiveOnStop = true;
         quirks.eventKinds = true;
         quirks.fastSpeeds = true;
+    } else if (isCw700s(model)) {
+        // Not measured on hardware. Its card's index reads over TCP like the
+        // CW400's (issue #17's diagnostics), and Mi Home's plugin plays it with
+        // autoswitchtolive 0, offset and speed, as it does the 2K Pro.
+        quirks.autoSwitchToLive = false;
+        quirks.seeksInClip = true;
+        quirks.fastSpeeds = true;
     }
     return quirks;
 }
@@ -215,6 +222,10 @@ bool isC500(const std::string& model) {
 
 bool isCw700s(const std::string& model) {
     return model == "isa.camera.700sa";
+}
+
+bool offersSecondLens(const std::string& model) {
+    return isDualLens(model) || isCw700s(model);
 }
 
 bool hasMotor(const std::string& model) {

@@ -535,7 +535,10 @@ func streamOpenResponse(s *stream.Session, vendor, host string, shared bool) []b
 
 func isDualLensModel(model string) bool {
 	model = strings.ToLower(model)
-	return strings.Contains(model, ".hlmax") ||
+	// CW700S: Mi Home's plugin asks for its telephoto picture as videoquality2
+	// beside the wide one, as it does the CW500's second lens.
+	return model == "isa.camera.700sa" ||
+		strings.Contains(model, ".hlmax") ||
 		strings.Contains(model, "500dh") ||
 		strings.Contains(model, "cw500") ||
 		strings.Contains(model, "cw501d") ||

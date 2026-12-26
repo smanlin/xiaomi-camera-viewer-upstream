@@ -735,7 +735,7 @@ void drawDiscoveredDevices(App& app) {
 
         ImGui::TableSetColumnIndex(3);
 
-        const bool dual = isDualLens(device.model);
+        const bool dual = offersSecondLens(device.model);
         const bool primaryAdded = app.config().findCamera(device.did, "") != nullptr;
 
         if (dual) {

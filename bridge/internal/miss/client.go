@@ -267,11 +267,14 @@ func resolveQuality(model, quality string) string {
 			// profile 2 (the external go2rtc deployment's default, and this bridge's
 			// old default) gives only 848x480, profile 3 gives the full 2560x1440.
 			return "3"
-		case ModelMoc001, Model700SA:
-			// A working CW300 go2rtc deployment uses its default profile, and
-			// upstream also leaves the untested CW700S at that default. Keep
+		case Model700SA:
+			// Mi Home's plugin asks the CW700S for 5 (1440p) on both pictures
+			// (getHLCameraHighResolution). Not yet measured on hardware.
+			return "5"
+		case ModelMoc001:
+			// A working CW300 go2rtc deployment uses its default profile. Keep
 			// profile 2 explicit so a future fallback change does not silently
-			// move either provisional model. The China CW300 has not had its own
+			// move this provisional model. The China CW300 has not had its own
 			// hardware sweep, so it keeps this default even though the global/EU
 			// variant above has moved off it.
 			return "2"
