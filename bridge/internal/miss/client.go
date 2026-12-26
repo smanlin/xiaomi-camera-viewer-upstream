@@ -230,6 +230,28 @@ func (c *Client) StartMediaBoth(primaryQuality, secondaryQuality string, audio b
 	return c.writeCommand(command(cmdVideoStart, body))
 }
 
+// SetLenses changes which pictures a running stream carries, with the stream
+// control request (0x109) rather than a new start. "-1" turns a picture off.
+// Mi Home's plugin for the CW700S starts the wide picture alone and turns the
+// telephoto on this way, {"videoquality":-1,"videoquality2":5} for the
+// telephoto alone; a start that asks for the telephoto is not honoured.
+func (c *Client) SetLenses(primaryQuality, secondaryQuality string) error {
+	return c.writeCommand(command(cmdStreamCtrlReq, lensesBody(c.model, primaryQuality, secondaryQuality)))
+}
+
+func lensesBody(model, primaryQuality, secondaryQuality string) string {
+	lens := func(quality string) string {
+		if quality == LensOff {
+			return LensOff
+		}
+		return resolveQuality(model, quality)
+	}
+	return fmt.Sprintf(`{"videoquality":%s,"videoquality2":%s}`, lens(primaryQuality), lens(secondaryQuality))
+}
+
+// LensOff is the quality that turns a picture off in SetLenses.
+const LensOff = "-1"
+
 func mediaStartBody(model, channel, quality, secondaryQuality string, audio bool) string {
 	quality = resolveQuality(model, quality)
 
