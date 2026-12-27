@@ -647,7 +647,8 @@ void drawConfiguredCameras(App& app) {
 
         ImGui::TableSetColumnIndex(4);
         ImGui::AlignTextToFramePadding();
-        ui::statusBadge(i18n::tr(streamStateName(status.state)), static_cast<int>(status.state));
+        ui::statusBadge(i18n::tr(stream.paused ? "Paused" : streamStateName(status.state)),
+                        static_cast<int>(status.state));
         if (!status.message.empty()) {
             ImGui::SetItemTooltip("%s", status.message.c_str());
         }
