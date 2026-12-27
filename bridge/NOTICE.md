@@ -106,9 +106,9 @@ Selected CS2 fixes were also ported from later upstream commits:
   CW700S (issue #19) shows one video stream, also while zoomed onto the
   telephoto, so it stays out of the CW500's pooled two-picture path. Its zoom
   is MISS command 0x212 with `{"value":n}` in tenths (10 to 90), answered 0x213;
-  the camera moves to its telephoto sensor inside the same picture at 28. A
-  user confirmed the zoom, including the move to the telephoto, and SD playback
-  on firmware 5.3.1_0081 (issue #17). Its MIoT controls come from the public
+  the camera moves to its telephoto sensor inside the same picture at 28. Two
+  owners confirmed the zoom, including the move to the telephoto and the return
+  to 1x on close, and SD playback (issues #17 and #19). Its MIoT controls come from the public
   [700sa specification](https://home.miot-spec.com/spec/isa.camera.700sa).
 - Dual-lens CW500 sessions are pooled by device. When both logical lenses are
   open, one video-start command enables `videoquality` and `videoquality2`, and
