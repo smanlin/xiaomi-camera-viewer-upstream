@@ -662,9 +662,9 @@ The global/EU CW700S is recognised as `isa.camera.700sa`. Xiaomi's
 [product specification](https://www.mi.com/global/product/xiaomi-outdoor-camera-cw700s/specs/)
 documents 2560x1440 H.265 video, and go2rtc's
 [camera compatibility list](https://github.com/AlexxIT/go2rtc/issues/1982)
-identifies the model as using CS2. The viewer asks for profile 5 (1440p) for
-**High**, as Mi Home's camera plugin for it does; every number remains
-available under **Override**.
+identifies the model as using CS2. The viewer asks for profile 5 for **High**,
+as Mi Home's camera plugin for it does, and a CW700S gives 2560x1440 for it at
+1x and at 2.8x (issue #19); every number remains available under **Override**.
 
 The settings panel has a dedicated map transcribed from the
 [700sa MIoT specification](https://home.miot-spec.com/spec/isa.camera.700sa).
@@ -686,9 +686,9 @@ tile closes.
 Two owners have tested the CW700S, one on firmware 5.3.1_0081 (issues #17 and
 #19). Live view, the zoom from 1x to 9x including the switch to the telephoto,
 the return to 1x when the tile closes, and SD playback with **Go to**,
-**Pause**, 4x, 16x and **Back to live** all work. The audio
-profile, pan and tilt, presets and the quality profiles still need the same
-hardware acceptance passes used for the other models:
+**Pause**, 4x, 16x and **Back to live** all work, and **High** gives 2560x1440.
+The audio profile, pan and tilt, presets and the other quality profiles still
+need the same hardware acceptance passes used for the other models:
 `scripts/probe-quality.ps1`, `scripts/probe-audio.ps1`, `scripts/probe-ptz.ps1`
 and `scripts/probe-presets.ps1`.
 
@@ -810,8 +810,9 @@ for working out a model that does not respond to the payload above.
   real global/EU CW300; its motor controls have not been exercised against
   hardware here, and the China variant has had no hardware run of any kind.
 - **CW700S support is partly confirmed.** Two owners have confirmed live view,
-  the zoom and SD playback (issues #17 and #19). Its audio, quality
-  profiles and motor controls have not been checked against hardware. The
+  the zoom, SD playback and 2560x1440 at **High** (issues #17 and #19). Its
+  audio, other quality profiles and motor controls have not been checked
+  against hardware. The
   viewer exposes its hybrid-zoom camera as one tile, with a zoom that reaches
   the telephoto sensor from 2.8x.
 - **C302 pan and tilt are provisional.** Xiaomi identifies
