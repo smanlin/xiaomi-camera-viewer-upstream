@@ -45,6 +45,10 @@ func TestResolveQuality(t *testing.T) {
 		{"cw700s hd", Model700SA, "hd", "5"},
 		{"cw700s default", Model700SA, "", "5"},
 
+		// Mi Home's plugin asks the EC6 Dual Pro for 3 as its top quality.
+		{"ec6 dual hd", Model068AC1, "hd", "3"},
+		{"ec6 dual default", Model068AC1, "", "3"},
+
 		// sd and auto are not model specific, even for the odd models.
 		{"cw400a sd", ModelHLC8A, "sd", "1"},
 		{"cw400a auto", ModelHLC8A, "auto", "0"},

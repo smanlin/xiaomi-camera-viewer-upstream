@@ -169,6 +169,10 @@ bool isPtz2kPro(const std::string& model) {
     return model == "chuangmi.camera.021a04";
 }
 
+bool isEc6Dual(const std::string& model) {
+    return model == "chuangmi.camera.068ac1";
+}
+
 bool isAw200(const std::string& model) {
     return model == "isa.camera.hlc9a";
 }
@@ -179,7 +183,7 @@ bool supportsSdPlayback(const std::string& model) {
            model.find("cw501d") != std::string::npos ||
            model == "mxiang.camera.moc006" ||
            isC400(model) || isC301(model) || isC701(model) || isPtz2kPro(model) ||
-           isAw200(model) || isCw700s(model);
+           isAw200(model) || isCw700s(model) || isEc6Dual(model);
 }
 
 SdPlaybackQuirks sdPlaybackQuirks(const std::string& model) {
@@ -200,6 +204,15 @@ SdPlaybackQuirks sdPlaybackQuirks(const std::string& model) {
         quirks.seeksInClip = true;
         quirks.resumeLiveOnStop = true;
         quirks.eventKinds = true;
+        quirks.fastSpeeds = true;
+    } else if (isEc6Dual(model)) {
+        // Not measured on hardware. Its card's index reads over TCP on channel
+        // 0 (issue #19's diagnostics: about 10,400 clips there and as many on
+        // the fixed lens's channel 10), and Mi Home's plugin plays the pan-tilt
+        // lens with autoswitchtolive 0, offset, speed and avchannelmerge 1, as
+        // it does the 2K Pro.
+        quirks.autoSwitchToLive = false;
+        quirks.seeksInClip = true;
         quirks.fastSpeeds = true;
     } else if (isCw700s(model)) {
         // Not measured on hardware. Its card's index reads over TCP like the
@@ -243,6 +256,9 @@ bool hasMotor(const std::string& model) {
            // MISS 0x112 measured on the 2K Pro PTZ: operation 1 turns the view
            // left and 2 right, each answered 0x113 with the new angle.
            isPtz2kPro(model) ||
+           // The EC6 Dual Pro's pan-tilt lens: Mi Home's plugin sends it the
+           // same 0x112 {"operation": n} as the 2K Pro. Not yet measured.
+           isEc6Dual(model) ||
            isC500(model) ||
            isCw700s(model) ||
            // Xiaomi identifies this as the motorized C302, but its MISS PTZ
