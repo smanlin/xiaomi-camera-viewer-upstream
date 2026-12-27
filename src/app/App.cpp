@@ -1547,6 +1547,15 @@ void App::checkForProgramUpdate() {
 }
 
 void App::pumpTasks() {
+    // The Wi-Fi signal on each tile comes from the account's device list, where
+    // Mi Home's network page reads it too. A camera reports it to the cloud
+    // only now and then, so reading the list every few minutes is enough.
+    constexpr auto kDeviceListInterval = std::chrono::minutes(5);
+    if (signedIn_ && screen_ == Screen::Grid && !deviceTask_.busy() &&
+        std::chrono::steady_clock::now() - devicesAskedAt_ > kDeviceListInterval) {
+        refreshDevices();
+    }
+
     programUpdate_.poll();
     if (programUpdate_.status().state == ProgramUpdate::State::Ready) {
         if (cameraDiagnostics_.busy()) {
@@ -1622,6 +1631,7 @@ void App::pumpTasks() {
                 refreshDevices();
             }
         } else if (responseOk(*result)) {
+            const size_t before = devices_.size();
             devices_.clear();
             for (const auto& entry : (*result)["devices"]) {
                 devices_.push_back(DiscoveredDevice{
@@ -1630,6 +1640,7 @@ void App::pumpTasks() {
                     entry.value("model", std::string{}),
                     entry.value("ip", std::string{}),
                     entry.value("mac", std::string{}),
+                    entry.value("rssi", 0),
                 });
             }
             deviceError_.clear();
@@ -1638,7 +1649,11 @@ void App::pumpTasks() {
                 })) {
                 diagnosticsView_.selectedDid = devices_.empty() ? std::string{} : devices_.front().did;
             }
-            XV_INFO("found {} camera(s) on the account", devices_.size());
+            // The grid reads the list again every few minutes, which says
+            // nothing new unless the account itself changed.
+            if (devices_.size() != before) {
+                XV_INFO("found {} camera(s) on the account", devices_.size());
+            }
         } else {
             deviceError_ = responseError(*result);
         }
@@ -1830,6 +1845,7 @@ void App::refreshDevices() {
     }
 
     deviceError_.clear();
+    devicesAskedAt_ = std::chrono::steady_clock::now();
 
     const std::string userId = config_.account.userId;
     deviceTask_.start([userId] {
@@ -1837,6 +1853,15 @@ void App::refreshDevices() {
         response["_requested_user_id"] = userId;
         return response;
     });
+}
+
+int App::cameraRssi(const std::string& did) const {
+    for (const auto& device : devices_) {
+        if (device.did == did) {
+            return device.rssi;
+        }
+    }
+    return 0;
 }
 
 void App::openCameraDiagnostics() {
