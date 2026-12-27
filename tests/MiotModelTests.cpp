@@ -124,6 +124,12 @@ int main() {
         assert(action(cameraActions("isa.camera.hlc9a"), "ptz-calibrate") == nullptr);
     }
 
+    assert(xv::miotTruthy(xv::Json(true)) && !xv::miotTruthy(xv::Json(false)));
+    assert(xv::miotTruthy(xv::Json(1)) && !xv::miotTruthy(xv::Json(0)));
+    assert(xv::miotTruthy(xv::Json("true")) && !xv::miotTruthy(xv::Json("false")));
+    assert(!xv::miotTruthy(xv::Json()));
+    assert((xv::MiotValue{2, 1, true, 0, xv::Json(1)}.asBool()));
+
     assert(cameraProperties("xiaomi.camera.unverified").empty());
     assert(cameraActions("xiaomi.camera.unverified").empty());
     return 0;

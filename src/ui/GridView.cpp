@@ -359,7 +359,8 @@ void drawTile(App& app, size_t index, CameraStream& stream, ImVec2 size, bool fo
         // grid or leave ambiguity about which camera it would act on. Every
         // camera gets one: a lens with no motor behind it still has an alarm, a
         // light and a recording to start, and the pad leaves out the arrows.
-        if (focused && stream.texture.ready() && app.showCameraControls() && !stream.paused) {
+        if (focused && app.showCameraControls() && !stream.paused &&
+            (stream.texture.ready() || cameraSwitchedOff(app, stream))) {
             drawPtzOverlay(app, stream, tileOrigin.x, tileOrigin.y, available.x, videoHeight);
         }
     }
