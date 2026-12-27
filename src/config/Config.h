@@ -123,12 +123,11 @@ struct SdPlaybackQuirks {
 // view rather than two independently selectable tiles.
 [[nodiscard]] bool isCw700s(const std::string& model);
 
-// Models whose second lens can be opened as a tile of its own: the dual-lens
-// models, and the CW700S, whose telephoto picture Mi Home's plugin asks for as
-// videoquality2 beside the wide one (the plugin treats it as the CW400 Pro
-// overseas model). The CW700S still records one picture, on channel 0, so it is
-// not isDualLens for SD playback.
-[[nodiscard]] bool offersSecondLens(const std::string& model);
+// The highest zoom of a hybrid-zoom camera, in tenths (10 is 1x), or 0 for a
+// camera with no zoom. The CW700S goes up to 9x and moves to its telephoto
+// sensor at kTelephotoZoom, inside the one picture it sends (#19).
+[[nodiscard]] int cameraZoomMax(const std::string& model);
+inline constexpr int kTelephotoZoom = 28;
 
 // Models with a pan and tilt motor. Anything not listed is assumed fixed, so a
 // new motorised model shows no pad rather than a pad that does nothing.

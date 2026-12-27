@@ -535,10 +535,7 @@ func streamOpenResponse(s *stream.Session, vendor, host string, shared bool) []b
 
 func isDualLensModel(model string) bool {
 	model = strings.ToLower(model)
-	// CW700S: Mi Home's plugin asks for its telephoto picture as videoquality2
-	// beside the wide one, as it does the CW500's second lens.
-	return model == "isa.camera.700sa" ||
-		strings.Contains(model, ".hlmax") ||
+	return strings.Contains(model, ".hlmax") ||
 		strings.Contains(model, "500dh") ||
 		strings.Contains(model, "cw500") ||
 		strings.Contains(model, "cw501d") ||
@@ -637,6 +634,8 @@ func handleStreamCommand(s *stream.Session, request []byte) []byte {
 		Speed            int   `json:"speed"`
 		Day              string `json:"day"`
 		Raw              bool   `json:"raw"`
+		// The zoom for the zoom method, in tenths: 10 is 1x.
+		Value int `json:"value"`
 	}
 	if err := json.Unmarshal(request, &req); err != nil {
 		return errResponse(err)
@@ -756,6 +755,14 @@ func handleStreamCommand(s *stream.Session, request []byte) []byte {
 	// until stopped, so there is no matching ptz.stop.
 	case "ptz.step":
 		if err := s.Step(req.Direction); err != nil {
+			return errResponse(err)
+		}
+		return okResponse(nil)
+
+	// The zoom of a hybrid-zoom camera, in tenths. The camera moves to its
+	// telephoto sensor by itself as the zoom passes the point where it changes.
+	case "zoom":
+		if err := s.Zoom(req.Value); err != nil {
 			return errResponse(err)
 		}
 		return okResponse(nil)

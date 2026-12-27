@@ -130,16 +130,9 @@ func TestMediaStartBody(t *testing.T) {
 	}
 }
 
-// The CW700S's telephoto is switched on with the stream control request, as
-// Mi Home's plugin does it; -1 turns a picture off.
-func TestLensesBody(t *testing.T) {
-	for _, c := range []struct{ primary, secondary, want string }{
-		{LensOff, "", `{"videoquality":-1,"videoquality2":5}`},
-		{"", "", `{"videoquality":5,"videoquality2":5}`},
-		{"", LensOff, `{"videoquality":5,"videoquality2":-1}`},
-	} {
-		if got := lensesBody(Model700SA, c.primary, c.secondary); got != c.want {
-			t.Errorf("lensesBody(%q, %q) = %s, want %s", c.primary, c.secondary, got, c.want)
-		}
+func TestZoomBody(t *testing.T) {
+	// Measured on a CW700S (#19): this is what Mi Home's plugin sends for 2.8x.
+	if got := zoomBody(28); got != `{"value":28}` {
+		t.Fatalf("zoomBody(28) = %q", got)
 	}
 }

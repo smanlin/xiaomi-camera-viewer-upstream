@@ -102,10 +102,11 @@ int main() {
         assert(!cw400.fastSpeeds);
     }
 
-    // CW700S: a second live lens (the telephoto), but one recording on channel
-    // 0, played with the 2K Pro's request shape over TCP.
-    assert(xv::offersSecondLens("isa.camera.700sa"));
+    // CW700S: one hybrid-zoom picture, zoomed up to 9x, and one recording on
+    // channel 0, played with the 2K Pro's request shape over TCP.
     assert(!isDualLens("isa.camera.700sa"));
+    assert(xv::cameraZoomMax("isa.camera.700sa") == 90);
+    assert(xv::cameraZoomMax("isa.camera.500dh") == 0);
     assert(sdRecordingChannel("isa.camera.700sa", "1") == 0);
     assert(supportsSdPlayback("isa.camera.700sa"));
     {
@@ -114,8 +115,6 @@ int main() {
         assert(!cw700s.autoSwitchToLive && cw700s.seeksInClip && cw700s.fastSpeeds);
         assert(!cw700s.resumeLiveOnStop && !cw700s.eventKinds);
     }
-    assert(xv::offersSecondLens("isa.camera.500dh"));
-    assert(!xv::offersSecondLens("chuangmi.camera.021a04"));
 
     assert(isC500("mxiang.camera.c500en"));
     assert(hasMotor("mxiang.camera.c500en"));

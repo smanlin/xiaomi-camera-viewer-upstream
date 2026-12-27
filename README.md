@@ -662,9 +662,9 @@ The global/EU CW700S is recognised as `isa.camera.700sa`. Xiaomi's
 [product specification](https://www.mi.com/global/product/xiaomi-outdoor-camera-cw700s/specs/)
 documents 2560x1440 H.265 video, and go2rtc's
 [camera compatibility list](https://github.com/AlexxIT/go2rtc/issues/1982)
-identifies the model as using CS2. The viewer keeps the ordinary MISS profile 2
-for **High** until a hardware sweep establishes the numeric profile map; every
-number remains available under **Override**.
+identifies the model as using CS2. The viewer asks for profile 5 (1440p) for
+**High**, as Mi Home's camera plugin for it does; every number remains
+available under **Override**.
 
 The settings panel has a dedicated map transcribed from the
 [700sa MIoT specification](https://home.miot-spec.com/spec/isa.camera.700sa).
@@ -674,10 +674,14 @@ without showing the unrelated CW500-only lens switches.
 
 CW700S contains wide-angle and telephoto sensors, but Xiaomi documents them as
 one [hybrid-zoom view](https://www.mi.com/my/support/faq/details/KA-491388/)
-that switches focal length along a zoom axis. No public capture shows two
-independently selectable MISS channels, so the viewer deliberately offers one
-tile and does not reuse the CW500 packet-tag demultiplexer. The zoom-axis command
-itself is not implemented because its MISS payload is not public.
+that switches focal length along a zoom axis. A capture from a CW700S (issue
+#19) confirms it: the camera sends one video stream, also while zoomed onto the
+telephoto, so the viewer offers one tile and does not reuse the CW500
+packet-tag demultiplexer. The pad's **Zoom** row sets the zoom from 1x to 9x
+with MISS command 0x212 (`{"value":n}` in tenths), as Mi Home's plugin does;
+from 2.8x the camera switches to its telephoto sensor by itself. The viewer
+sets the zoom again after a reconnect and returns the camera to 1x when the
+tile closes.
 
 No CW700S has been tested with this project yet. Streaming, audio profile, pan
 and tilt, presets and quality selection still need the same hardware acceptance
@@ -805,7 +809,8 @@ for working out a model that does not respond to the payload above.
 - **CW700S support is provisional.** Its model id, transport, codec and settings
   layout come from public sources, but its stream, audio, quality and motor
   controls have not been exercised against hardware here. The viewer exposes
-  its hybrid-zoom camera as one tile and cannot select the telephoto sensor yet.
+  its hybrid-zoom camera as one tile, with a zoom that reaches the telephoto
+  sensor from 2.8x.
 - **C302 pan and tilt are provisional.** Xiaomi identifies
   `xiaomi.camera.c302o` as the C302, whose product specifications describe a
   motorized pan axis. The viewer exposes the existing MISS `0x112` controls for

@@ -60,6 +60,8 @@ const (
 	cmdDevInfoRes        = 0x111
 	cmdMotorReq          = 0x112
 	cmdMotorRes          = 0x113
+	cmdZoomReq           = 0x212
+	cmdZoomRes           = 0x213
 	cmdEncoded           = 0x1001
 )
 
@@ -230,39 +232,6 @@ func (c *Client) StartMediaBoth(primaryQuality, secondaryQuality string, audio b
 	return c.writeCommand(command(cmdVideoStart, body))
 }
 
-// SetLenses changes which pictures a running stream carries, with the stream
-// control request (0x109) rather than a new start. "-1" turns a picture off.
-// Mi Home's plugin for the CW700S starts the wide picture alone and turns the
-// telephoto on this way, together with SetZoom past 2.8x; a start that asks
-// for the telephoto is not honoured, and neither is this without the zoom.
-func (c *Client) SetLenses(primaryQuality, secondaryQuality string) error {
-	return c.writeCommand(command(cmdStreamCtrlReq, lensesBody(c.model, primaryQuality, secondaryQuality)))
-}
-
-func lensesBody(model, primaryQuality, secondaryQuality string) string {
-	lens := func(quality string) string {
-		if quality == LensOff {
-			return LensOff
-		}
-		return resolveQuality(model, quality)
-	}
-	return fmt.Sprintf(`{"videoquality":%s,"videoquality2":%s}`, lens(primaryQuality), lens(secondaryQuality))
-}
-
-// LensOff is the quality that turns a picture off in SetLenses.
-const LensOff = "-1"
-
-// SetZoom sets a hybrid-zoom camera's zoom, in tenths: 10 is 1x. Mi Home's
-// plugin for the CW700S (firmware 21 and later) sends this as command 530
-// ({"value":28} at 2.8x), and only past 2.8x does the telephoto sensor give a
-// picture; the stream control request alone turned the wide picture off and
-// brought nothing in its place (issue #19 diagnostics).
-func (c *Client) SetZoom(tenths int) error {
-	return c.writeCommand(command(cmdZoomReq, fmt.Sprintf(`{"value":%d}`, tenths)))
-}
-
-const cmdZoomReq = 530 // 0x212; 531 reads the zoom back
-
 func mediaStartBody(model, channel, quality, secondaryQuality string, audio bool) string {
 	quality = resolveQuality(model, quality)
 
@@ -301,7 +270,7 @@ func resolveQuality(model, quality string) string {
 			// old default) gives only 848x480, profile 3 gives the full 2560x1440.
 			return "3"
 		case Model700SA:
-			// Mi Home's plugin asks the CW700S for 5 (1440p) on both pictures
+			// Mi Home's plugin asks the CW700S for 5 (1440p)
 			// (getHLCameraHighResolution). Not yet measured on hardware.
 			return "5"
 		case ModelMoc001:
@@ -366,6 +335,22 @@ func (c *Client) MotorStep(operation int) error {
 // shape is not known yet.
 func (c *Client) MotorRaw(body string) error {
 	return c.writeCommand(command(cmdMotorReq, body))
+}
+
+// SetZoom sets the zoom of a hybrid-zoom camera, in tenths: 10 is 1x.
+//
+// The CW700S (isa.camera.700sa) has a wide and a telephoto sensor but sends
+// one picture, and moves from the wide sensor to the telephoto one inside it
+// at 28 (2.8x), up to 90. Mi Home's plugin for it (1021735) sends this command
+// when the firmware zooms over P2P, and the camera answers 0x213 with the
+// value it took. Measured on a CW700S in #19: {"value":28} is answered
+// {"value":28}, and the zoomed picture arrives on the same lane as before.
+func (c *Client) SetZoom(tenths int) error {
+	return c.writeCommand(command(cmdZoomReq, zoomBody(tenths)))
+}
+
+func zoomBody(tenths int) string {
+	return fmt.Sprintf(`{"value":%d}`, tenths)
 }
 
 // DeviceInfo asks the camera to describe itself.
