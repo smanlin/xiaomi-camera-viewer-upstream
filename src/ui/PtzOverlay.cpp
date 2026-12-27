@@ -335,12 +335,9 @@ void drawQuickControls(App& app, CameraStream& stream, const PadMetrics& pad,
     if (controls.power.shown) {
         const bool on = controls.power.on();
         if (litButton(kPowerLabel, on, switchSize, theme::kLive)) {
+            // The tile stops or plays again by itself once the camera
+            // confirms the change; see App::pumpTasks.
             app.writeSetting(stream, *controls.power.property, Json(!on));
-            // Reconnected at once rather than at the end of whatever backoff
-            // the stream reached while the camera sent nothing.
-            if (!on) {
-                app.restartStream(stream);
-            }
         }
         ImGui::SetItemTooltip("%s", on ? i18n::tr("The camera is on. Switching it off stops its picture.")
                                        : i18n::tr("The camera is off. Click to switch it on."));
@@ -531,8 +528,7 @@ bool cameraSwitchedOff(App& app, CameraStream& stream) {
     if (!stream.miotLoaded && !stream.miotTask.busy() && stream.miotError.empty()) {
         app.loadSettingsFor(stream);
     }
-    const std::optional<MiotValue> value = stream.miot->find(power->siid, power->piid);
-    return value.has_value() && value->present && !value->asBool();
+    return app.cameraReportsOff(stream);
 }
 
 void drawPtzOverlay(App& app, CameraStream& stream, float x, float y, float width, float height) {

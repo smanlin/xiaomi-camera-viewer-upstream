@@ -248,10 +248,17 @@ void drawTile(App& app, size_t index, CameraStream& stream, ImVec2 size, bool fo
             ui::centeredNote(note, available.x, videoHeight);
         }
 
-        if (stream.paused && stream.config.enabled &&
-            drawTileNotice(stream, i18n::tr("Paused"), i18n::tr("Play"), tileOrigin,
-                           ImVec2(available.x, videoHeight))) {
-            app.resumeStream(stream);
+        if (stream.paused && stream.config.enabled) {
+            const ImVec2 area(available.x, videoHeight);
+            if (stream.poweredOff) {
+                if (drawTileNotice(stream, i18n::tr("The camera is off"), i18n::tr("Switch on"),
+                                   tileOrigin, area)) {
+                    app.switchCameraOn(stream);
+                }
+            } else if (drawTileNotice(stream, i18n::tr("Paused"), i18n::tr("Play"), tileOrigin,
+                                      area)) {
+                app.resumeStream(stream);
+            }
         }
 
         // The whole video area is a click target for focusing this tile, and a
