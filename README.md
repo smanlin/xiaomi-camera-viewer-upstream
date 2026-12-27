@@ -683,9 +683,10 @@ from 2.8x the camera switches to its telephoto sensor by itself. The viewer
 sets the zoom again after a reconnect and returns the camera to 1x when the
 tile closes.
 
-A user has tested a CW700S on firmware 5.3.1_0081 (issue #17). Live view,
-the zoom from 1x to 9x including the switch to the telephoto, and SD playback
-with **Go to**, **Pause**, 4x, 16x and **Back to live** all work. The audio
+Two owners have tested the CW700S, one on firmware 5.3.1_0081 (issues #17 and
+#19). Live view, the zoom from 1x to 9x including the switch to the telephoto,
+the return to 1x when the tile closes, and SD playback with **Go to**,
+**Pause**, 4x, 16x and **Back to live** all work. The audio
 profile, pan and tilt, presets and the quality profiles still need the same
 hardware acceptance passes used for the other models:
 `scripts/probe-quality.ps1`, `scripts/probe-audio.ps1`, `scripts/probe-ptz.ps1`
@@ -808,8 +809,8 @@ for working out a model that does not respond to the payload above.
 - **CW300 support is provisional.** Stream and audio are confirmed against a
   real global/EU CW300; its motor controls have not been exercised against
   hardware here, and the China variant has had no hardware run of any kind.
-- **CW700S support is partly confirmed.** A user has confirmed live view, the
-  zoom and SD playback on firmware 5.3.1_0081 (issue #17). Its audio, quality
+- **CW700S support is partly confirmed.** Two owners have confirmed live view,
+  the zoom and SD playback (issues #17 and #19). Its audio, quality
   profiles and motor controls have not been checked against hardware. The
   viewer exposes its hybrid-zoom camera as one tile, with a zoom that reaches
   the telephoto sensor from 2.8x.
