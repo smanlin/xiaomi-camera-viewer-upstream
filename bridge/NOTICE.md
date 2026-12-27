@@ -101,12 +101,14 @@ Selected CS2 fixes were also ported from later upstream commits:
   protocol guarantee.
 - Provisional CW700S handling recognises `isa.camera.700sa`, which go2rtc's
   [camera list](https://github.com/AlexxIT/go2rtc/issues/1982) identifies as a
-  CS2 model. Mi Home's camera plugin for it (1021735, where it is the CW400 Pro
-  overseas model) starts the wide picture as `videoquality` and the telephoto
-  as `videoquality2`, both at 5 (1440p), and switches to the telephoto as the
-  user zooms in. So it takes the CW500's pooled two-picture path and profile 5.
-  Not yet confirmed on hardware (issue #17). Its MIoT controls come from the
-  public [700sa specification](https://home.miot-spec.com/spec/isa.camera.700sa).
+  CS2 model. It asks for profile 5 (1440p), as Mi Home's camera plugin for it
+  does (1021735, where it is the CW400 Pro overseas model). A capture from a
+  CW700S (issue #19) shows one video stream, also while zoomed onto the
+  telephoto, so it stays out of the CW500's pooled two-picture path. Its zoom
+  is MISS command 0x212 with `{"value":n}` in tenths (10 to 90), answered 0x213;
+  the camera moves to its telephoto sensor inside the same picture at 28. Its
+  MIoT controls come from the public
+  [700sa specification](https://home.miot-spec.com/spec/isa.camera.700sa).
 - Dual-lens CW500 sessions are pooled by device. When both logical lenses are
   open, one video-start command enables `videoquality` and `videoquality2`, and
   the two interleaved pictures are demultiplexed into the two existing frame

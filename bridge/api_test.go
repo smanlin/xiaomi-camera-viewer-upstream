@@ -94,9 +94,10 @@ func TestIsDualLensModel(t *testing.T) {
 		{"mxiang.camera.c500os", true},
 		{"vendor.camera.CW500", true},
 		{"isa.camera.hlc8a", false},
-		// CW700S: Mi Home's plugin (1021735) starts its wide and telephoto
-		// pictures as videoquality and videoquality2, the CW500 path.
-		{"isa.camera.700sa", true},
+		// CW700S uses two focal lengths for one hybrid-zoom view: a capture
+		// (#19) shows one video lane, also while zoomed onto the telephoto, so
+		// it does not go through the CW500 independent-channel path.
+		{"isa.camera.700sa", false},
 		{"chuangmi.camera.046c04", false},
 	}
 

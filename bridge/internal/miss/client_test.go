@@ -129,3 +129,10 @@ func TestMediaStartBody(t *testing.T) {
 		})
 	}
 }
+
+func TestZoomBody(t *testing.T) {
+	// Measured on a CW700S (#19): this is what Mi Home's plugin sends for 2.8x.
+	if got := zoomBody(28); got != `{"value":28}` {
+		t.Fatalf("zoomBody(28) = %q", got)
+	}
+}

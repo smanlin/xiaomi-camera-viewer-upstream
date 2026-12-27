@@ -216,8 +216,8 @@ bool isCw700s(const std::string& model) {
     return model == "isa.camera.700sa";
 }
 
-bool offersSecondLens(const std::string& model) {
-    return isDualLens(model) || isCw700s(model);
+int cameraZoomMax(const std::string& model) {
+    return isCw700s(model) ? 90 : 0;
 }
 
 bool hasMotor(const std::string& model) {
