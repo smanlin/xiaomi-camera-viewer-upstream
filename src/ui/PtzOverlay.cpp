@@ -312,8 +312,8 @@ void drawQuickControls(App& app, CameraStream& stream, const PadMetrics& pad,
                 app.restartStream(stream);
             }
         }
-        ImGui::SetItemTooltip(on ? "The camera is on. Switching it off stops its picture."
-                                 : "The camera is off. Click to switch it on.");
+        ImGui::SetItemTooltip("%s", on ? i18n::tr("The camera is on. Switching it off stops its picture.")
+                                       : i18n::tr("The camera is off. Click to switch it on."));
     }
 
     if (controls.motion.shown) {
@@ -323,7 +323,7 @@ void drawQuickControls(App& app, CameraStream& stream, const PadMetrics& pad,
         if (litButton(kMotionLabel, controls.motion.on(), switchSize, theme::kAccent)) {
             app.writeSetting(stream, *controls.motion.property, Json(!controls.motion.on()));
         }
-        ImGui::SetItemTooltip("Motion detection: the camera records and alerts when something moves");
+        ImGui::SetItemTooltip("%s", i18n::tr("Motion detection: the camera records and alerts when something moves"));
     }
 
     const bool both = controls.alarm.shown && controls.light.shown;
