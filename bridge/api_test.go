@@ -93,6 +93,7 @@ func TestIsDualLensModel(t *testing.T) {
 		{"isa.camera.hlmax", true},
 		{"mxiang.camera.c500os", true},
 		{"vendor.camera.CW500", true},
+		{"chuangmi.camera.068ac1", true},
 		{"isa.camera.hlc8a", false},
 		// CW700S uses two focal lengths for one hybrid-zoom view: a capture
 		// (#19) shows one video lane, also while zoomed onto the telephoto, so

@@ -873,7 +873,7 @@ void drawSeekBar(App& app) {
         }
 
         // Playback rate, as Mi Home offers it for the model.
-        if (sdPlaybackQuirks(app.sdPlayer().camera().model).fastSpeeds) {
+        if (app.sdPlayer().fastSpeeds()) {
             const int current = app.sdPlayer().speed();
             for (const int speed : {1, 4, 16}) {
                 const std::string label = std::format("{}x##sd-speed{}", speed, speed);
