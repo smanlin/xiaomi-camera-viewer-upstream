@@ -383,16 +383,21 @@ the event flag in the catalogue does: one real camera returned a catalogue of
 more than 26,000 clips and, for a single day, 492 detections. The request shapes
 match Mi Home's camera plugin.
 
-The IMILAB EC3 (`chuangmi.camera.025b02`), a fixed outdoor camera, is offered
+The IMILAB EC3 (`chuangmi.camera.025b02`), an outdoor camera that pans, is offered
 the same playback as the 2K Pro PTZ except the event index. Mi Home's plugin for
 it (1002859) sends the same request and goes back to live the same way, and the
 camera chose UDP in every session of the diagnostics in issue #19, where its
 catalogue read in full. Mi Home takes its event kinds from the cloud's alarm
 event list rather than from RDT command 11, and so does the viewer, which only
-has what the camera uploaded while its alarm was on. Its
+has what the camera uploaded while its alarm was on. Like the plugin, it reads
+the days before the camera's alarm upgrade time (from
+`/miot/camera/app/v2/get/alarmSwitch`) from the account's device data instead,
+where events say only that something moved. Its
 settings come from the public
 [025b02 specification](https://home.miot-spec.com/spec/chuangmi.camera.025b02).
-SD playback and the settings were confirmed on an EC3 (issue #19); its events from the cloud have not been tested yet.
+SD playback and the settings were confirmed on an EC3 (issue #19). The event
+list alone gave that camera no events at all; reading the device data as well
+has not been tested yet.
 
 C301 files are consistently four bytes short of the size their final `mdat`
 declares. FFmpeg decodes them completely, so the missing bytes appear to be
@@ -820,6 +825,10 @@ One command moves one fixed step and the motor stops on its own, so there is no
 stop command and holding a direction simply repeats the step. The camera reports
 where it ended up in its reply, which is how the mapping from each arrow to each
 motor was checked rather than assumed.
+
+The IMILAB EC3 only pans. Mi Home's plugin sends it the same payload with 1 and
+2 and has no up or down arrows for it, so its pad has left and right only and
+the Up and Down keys do nothing on it. It has not been tried on a camera yet.
 
 The 2K Pro PTZ and the EC6 Dual Pro's pan-tilt lens take the same payload. The
 2K Pro PTZ turns about 2 degrees per step. Holding
