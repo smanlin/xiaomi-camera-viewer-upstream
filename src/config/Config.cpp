@@ -388,6 +388,14 @@ AppConfig AppConfig::load(const std::filesystem::path& path) {
         XV_WARN("live_view_zoom must be at least 1.0; using the default 2.0");
         config.liveViewZoom = 2.0f;
     }
+    const auto listRows = [&root](const char* key) {
+        const float rows = root.value(key, 0.0f);
+        return std::isfinite(rows) && rows > 0.0f ? rows : 0.0f;
+    };
+    config.sdDayRows = listRows("sd_day_rows");
+    config.sdHourRows = listRows("sd_hour_rows");
+    config.sdHoursOldestFirst = root.value("sd_hours_oldest_first", false);
+    config.sdClipsNewestFirst = root.value("sd_clips_newest_first", false);
     config.recordingsDir = root.value("recordings_dir", std::string{});
 
     XV_INFO("loaded config with {} camera(s) from {}", config.cameras.size(), path.string());
@@ -436,6 +444,10 @@ bool AppConfig::save(const std::filesystem::path& path) const {
     root["ui_chinese"] = uiChinese;
     root["auto_update_check"] = autoUpdateCheck;
     root["live_view_zoom"] = liveViewZoom;
+    root["sd_day_rows"] = sdDayRows;
+    root["sd_hour_rows"] = sdHourRows;
+    root["sd_hours_oldest_first"] = sdHoursOldestFirst;
+    root["sd_clips_newest_first"] = sdClipsNewestFirst;
 
     // Only written when it has been changed from the default, so the default can
     // still move with the user's Videos folder.

@@ -321,20 +321,9 @@ void drawToolbar(App& app) {
     ImGui::PopStyleVar();
 }
 
-// How tall the day and hour lists are. Dragged by the bars under them; zero
-// means not yet sized, so the first frame picks a default from the font.
-struct BrowserLayout {
-    float days = 0.0f;
-    float hours = 0.0f;
-    // Hours are kept newest first; this only changes the order they are shown
-    // in, so what is picked stays picked when it is flipped.
-    bool hoursOldestFirst = false;
-    // Clips within an hour are kept oldest first; the same display-only flip.
-    bool clipsNewestFirst = false;
-};
-
 // A small button at the right end of a list's label that flips its order.
-void orderToggle(const char* id, float rowRight, bool& flipped, bool flippedIsOldestFirst,
+// Returns true when it was clicked.
+bool orderToggle(const char* id, float rowRight, bool& flipped, bool flippedIsOldestFirst,
                  const char* tooltip) {
     const bool oldestFirst = flippedIsOldestFirst ? flipped : !flipped;
     const char* order = oldestFirst ? i18n::tr("Oldest first") : i18n::tr("Newest first");
@@ -342,15 +331,12 @@ void orderToggle(const char* id, float rowRight, bool& flipped, bool flippedIsOl
     const float width = ImGui::CalcTextSize(order).x + ImGui::GetStyle().FramePadding.x * 2.0f;
     ImGui::SameLine();
     ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), rowRight - width));
-    if (ImGui::SmallButton(label.c_str())) {
+    const bool clicked = ImGui::SmallButton(label.c_str());
+    if (clicked) {
         flipped = !flipped;
     }
     ImGui::SetItemTooltip("%s", tooltip);
-}
-
-BrowserLayout& browserLayout() {
-    static BrowserLayout layout;
-    return layout;
+    return clicked;
 }
 
 // A thin bar under a list that drags the list's height.
@@ -372,6 +358,15 @@ void heightSplitter(const char* id, float& height, float minHeight, float maxHei
     height = std::clamp(height, minHeight, std::max(minHeight, maxHeight));
 }
 
+// After heightSplitter: while its bar is dragged, keeps the height in rows, and
+// returns true when the drag ends so it can be saved.
+bool keepDraggedRows(float& rows, float height, float row, float listPad) {
+    if (ImGui::IsItemActive()) {
+        rows = (height - listPad) / row;
+    }
+    return ImGui::IsItemDeactivated();
+}
+
 // The three-step chooser. Returns the instant to play, or zero.
 int64_t drawBrowser(App& app, float height) {
     Browser& state = browser();
@@ -388,22 +383,29 @@ int64_t drawBrowser(App& app, float height) {
             return 0;
         }
 
-        // Rows, not pixels, so the defaults follow the font size.
-        BrowserLayout& layout = browserLayout();
+        // Rows, not pixels, so the heights follow the font size. Hours are kept
+        // newest first and clips oldest first; the order flips only change how
+        // they are shown, so what is picked stays picked when one is flipped.
+        AppConfig& config = app.config();
         const float row = ImGui::GetTextLineHeightWithSpacing();
         const float listPad = ImGui::GetStyle().FramePadding.y * 2.0f;
         const float minList = row * 3.0f + listPad;
         // The clip list keeps at least this much, below a label and a bar.
         const float clipReserve = row * 5.0f + listPad + ImGui::GetTextLineHeightWithSpacing() + 8.0f;
-        if (layout.days <= 0.0f) {
-            layout.days = row * 5.0f + listPad;
-        }
-        if (layout.hours <= 0.0f) {
-            layout.hours = row * 12.0f + listPad;
-        }
+        const auto listHeight = [&](float rows, float fallback) {
+            return (rows > 0.0f ? rows : fallback) * row + listPad;
+        };
 
         ImGui::TextDisabled(i18n::tr("Day"));
-        if (ImGui::BeginListBox("##sd-days", ImVec2(-FLT_MIN, layout.days))) {
+        // What is left for the day list once what is below it has its least: its
+        // bar, the hour label and the shortest hour list, then the clip list.
+        // The saved height is only shrunk to fit here, not changed, so a small
+        // window does not lose it.
+        const float spacing = ImGui::GetStyle().ItemSpacing.y;
+        const float daysRoom = ImGui::GetContentRegionAvail().y - spacing - (6.0f + spacing) -
+                               ImGui::GetFrameHeightWithSpacing() - (minList + spacing) - clipReserve;
+        float days = std::clamp(listHeight(config.sdDayRows, 5.0f), minList, std::max(minList, daysRoom));
+        if (ImGui::BeginListBox("##sd-days", ImVec2(-FLT_MIN, days))) {
             for (int i = 0; i < static_cast<int>(state.days.size()); ++i) {
                 const Day& day = state.days[static_cast<size_t>(i)];
                 const std::string label = std::format("{}  ({})", day.label, day.clips);
@@ -414,9 +416,10 @@ int64_t drawBrowser(App& app, float height) {
             }
             ImGui::EndListBox();
         }
-        heightSplitter("##sd-days-split", layout.days, minList,
-                       ImGui::GetContentRegionAvail().y - minList - clipReserve -
-                           ImGui::GetTextLineHeightWithSpacing() - 8.0f);
+        heightSplitter("##sd-days-split", days, minList, daysRoom);
+        if (keepDraggedRows(config.sdDayRows, days, row, listPad)) {
+            config.save();
+        }
 
         if (state.day < 0 || state.day >= static_cast<int>(state.days.size())) {
             ImGui::EndChild();
@@ -427,15 +430,17 @@ int64_t drawBrowser(App& app, float height) {
         const float rowRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
         ImGui::AlignTextToFramePadding();
         ImGui::TextDisabled(i18n::tr("Hour"));
-        orderToggle("sd-hours-order", rowRight, layout.hoursOldestFirst, true,
-                    i18n::tr("Click to reverse the order of the hours."));
+        if (orderToggle("sd-hours-order", rowRight, config.sdHoursOldestFirst, true,
+                        i18n::tr("Click to reverse the order of the hours."))) {
+            config.save();
+        }
         // Never taller than the clip list leaves room for.
-        layout.hours = std::clamp(layout.hours, minList,
-                                  std::max(minList, ImGui::GetContentRegionAvail().y - clipReserve));
-        if (ImGui::BeginListBox("##sd-hours", ImVec2(-FLT_MIN, layout.hours))) {
+        float hours = std::clamp(listHeight(config.sdHourRows, 12.0f), minList,
+                                 std::max(minList, ImGui::GetContentRegionAvail().y - clipReserve));
+        if (ImGui::BeginListBox("##sd-hours", ImVec2(-FLT_MIN, hours))) {
             const int count = static_cast<int>(day.hours.size());
             for (int shown = 0; shown < count; ++shown) {
-                const int i = layout.hoursOldestFirst ? count - 1 - shown : shown;
+                const int i = config.sdHoursOldestFirst ? count - 1 - shown : shown;
                 const Hour& hour = day.hours[static_cast<size_t>(i)];
                 std::string label = std::format("{}  ({})", formatLocal(hour.localStart, "hour"),
                                                 hour.clips.size());
@@ -449,8 +454,11 @@ int64_t drawBrowser(App& app, float height) {
             }
             ImGui::EndListBox();
         }
-        heightSplitter("##sd-hours-split", layout.hours, minList,
-                       layout.hours + ImGui::GetContentRegionAvail().y - clipReserve + 8.0f);
+        heightSplitter("##sd-hours-split", hours, minList,
+                       hours + ImGui::GetContentRegionAvail().y - clipReserve + 8.0f);
+        if (keepDraggedRows(config.sdHourRows, hours, row, listPad)) {
+            config.save();
+        }
 
         if (state.hour < 0 || state.hour >= static_cast<int>(day.hours.size())) {
             ImGui::EndChild();
@@ -461,15 +469,17 @@ int64_t drawBrowser(App& app, float height) {
         const float clipRowRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
         ImGui::AlignTextToFramePadding();
         ImGui::TextDisabled(i18n::tr("Clip"));
-        orderToggle("sd-clips-order", clipRowRight, layout.clipsNewestFirst, false,
-                    i18n::tr("Click to reverse the order of the clips."));
+        if (orderToggle("sd-clips-order", clipRowRight, config.sdClipsNewestFirst, false,
+                        i18n::tr("Click to reverse the order of the clips."))) {
+            config.save();
+        }
         if (ImGui::BeginListBox("##sd-clips", ImVec2(-FLT_MIN, -FLT_MIN))) {
             LocalClock clock;
             bool openMenu = false;
             const size_t clipCount = hour.clips.size();
             for (size_t clipRow = 0; clipRow < clipCount; ++clipRow) {
                 const size_t index =
-                    hour.clips[layout.clipsNewestFirst ? clipCount - 1 - clipRow : clipRow];
+                    hour.clips[config.sdClipsNewestFirst ? clipCount - 1 - clipRow : clipRow];
                 const SdClip& clip = state.clips[index];
                 // The clip that is playing is marked, which is how the list
                 // stays meaningful once the camera has run on past the one that

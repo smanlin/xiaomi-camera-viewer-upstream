@@ -197,6 +197,15 @@ struct AppConfig {
     // It is intentionally config-file-only for now; 1.0 disables magnification.
     float liveViewZoom = 2.0f;
 
+    // The SD card browser's day and hour lists, as dragged by the bars under
+    // them. Kept in rows, not pixels, so they follow the font size; zero means
+    // the default height.
+    float sdDayRows = 0.0f;
+    float sdHourRows = 0.0f;
+    // Display-only order flips of the hour and clip lists.
+    bool sdHoursOldestFirst = false;
+    bool sdClipsNewestFirst = false;
+
     // Where recordings are written. Empty means the default, which is a folder
     // in the user's Videos library: recordings are large and belong where the
     // rest of the machine's video lives, not in an application data directory.
