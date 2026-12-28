@@ -82,6 +82,12 @@ struct CameraConfig {
 // sdPlaybackQuirks.
 [[nodiscard]] bool isPtz2kPro(const std::string& model);
 
+// IMILAB EC3 outdoor camera (chuangmi.camera.025b02). Fixed, single-lens and on
+// storage channel 0, with the same RDT catalogue. Mi Home's plugin for it
+// (1002859) plays the card with the 2K Pro's request shape; see
+// sdPlaybackQuirks.
+[[nodiscard]] bool isEc3(const std::string& model);
+
 // Xiaomi Outdoor Camera AW200 (isa.camera.hlc9a). Single-lens, storage channel
 // 0, UDP only. Mi Home's standard camera plugin plays it with the same request
 // as the 2K Pro PTZ, so it takes the same quirks until measured otherwise.
