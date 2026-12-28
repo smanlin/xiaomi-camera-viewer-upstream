@@ -675,15 +675,7 @@ void revealInstant(Browser& state, int64_t instant) {
 // Local wall-clock seconds back to Unix seconds, the inverse of LocalClock. The
 // earlier of two readings is taken in an hour a clock change repeats.
 int64_t localToEpoch(int64_t localSeconds) {
-    try {
-        const auto* zone = std::chrono::current_zone();
-        const auto sys = zone->to_sys(
-            std::chrono::local_seconds{std::chrono::seconds{localSeconds}},
-            std::chrono::choose::earliest);
-        return sys.time_since_epoch().count();
-    } catch (const std::exception&) {
-        return localSeconds; // as LocalClock: no zone database means UTC
-    }
+    return wallclock::toEpoch(localSeconds);
 }
 
 // Reads a moment typed into Go to: "14:30", "14:30:15", "12-24 14:30" or
