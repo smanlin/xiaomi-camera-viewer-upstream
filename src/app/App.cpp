@@ -1054,6 +1054,132 @@ int App::run(HINSTANCE instance, int showCommand) {
     return 0;
 }
 
+// The log viewer. Lines are picked rather than text selected: ImGui has no
+// selection across lines of plain text, and a reporter pasting a log wants
+// whole lines anyway. Click picks one, Shift+click extends to it, Ctrl+A picks
+// everything, and Ctrl+C, the buttons or the right-click menu copy.
+void App::drawLogWindow() {
+    if (!showLogWindow_) {
+        logWindowFocused_ = false;
+        return;
+    }
+    ImGui::SetNextWindowSize(ImVec2(900, 460), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("Log", &showLogWindow_)) {
+        logWindowFocused_ = false;
+        ImGui::End();
+        return;
+    }
+    logWindowFocused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+
+    const auto entries = log::recent();
+    const auto lineText = [](const log::Entry& entry) {
+        return std::format("{}  {:<5}  {}", entry.timestamp, log::levelName(entry.level),
+                           entry.message);
+    };
+    // Read afresh on every call, since a right-click can change the selection
+    // halfway through the frame.
+    const auto picked = [this](const log::Entry& entry) {
+        const uint64_t low = std::min(logSelectFrom_, logSelectTo_);
+        const uint64_t high = std::max(logSelectFrom_, logSelectTo_);
+        return low != 0 && entry.sequence >= low && entry.sequence <= high;
+    };
+    // CRLF, so the copy pastes as separate lines in anything on Windows.
+    const auto copyLines = [&](bool all) {
+        std::string text;
+        for (const auto& entry : entries) {
+            if (all || picked(entry)) {
+                text += lineText(entry);
+                text += "\r\n";
+            }
+        }
+        if (!text.empty()) {
+            ImGui::SetClipboardText(text.c_str());
+        }
+    };
+    const bool anyPicked =
+        std::any_of(entries.begin(), entries.end(), [&](const auto& entry) { return picked(entry); });
+
+    ImGui::BeginDisabled(!anyPicked);
+    if (ImGui::Button("Copy selected")) {
+        copyLines(false);
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Copy all")) {
+        copyLines(true);
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", "Click a line to select it, Shift+click for a range, "
+                              "Ctrl+A for all, Ctrl+C to copy.");
+
+    if (logWindowFocused_ && !entries.empty()) {
+        if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_A, ImGuiInputFlags_RouteFocused)) {
+            logSelectFrom_ = entries.front().sequence;
+            logSelectTo_ = entries.back().sequence;
+        }
+        if (anyPicked && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_C, ImGuiInputFlags_RouteFocused)) {
+            copyLines(false);
+        }
+    }
+
+    if (ImGui::BeginChild("##logscroll", ImVec2(0, 0), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_HorizontalScrollbar)) {
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(entries.size()));
+        while (clipper.Step()) {
+            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+                const auto& entry = entries[static_cast<size_t>(row)];
+                ImVec4 color = theme::kMuted;
+                switch (entry.level) {
+                case log::Level::Warn: color = theme::kPending; break;
+                case log::Level::Error: color = theme::kFailed; break;
+                case log::Level::Info: color = ImGui::GetStyleColorVec4(ImGuiCol_Text); break;
+                default: break;
+                }
+                const std::string text = lineText(entry);
+                ImGui::PushID(static_cast<int>(entry.sequence));
+                const ImVec2 at = ImGui::GetCursorPos();
+                // The label is drawn separately: a log line may well contain
+                // "##", which a Selectable would take for the start of its ID.
+                const float width = std::max(ImGui::GetContentRegionAvail().x,
+                                             ImGui::CalcTextSize(text.c_str()).x);
+                if (ImGui::Selectable("##line", picked(entry), ImGuiSelectableFlags_AllowOverlap,
+                                      ImVec2(width, 0.0f))) {
+                    if (ImGui::GetIO().KeyShift && logSelectFrom_ != 0) {
+                        logSelectTo_ = entry.sequence;
+                    } else {
+                        logSelectFrom_ = entry.sequence;
+                        logSelectTo_ = entry.sequence;
+                    }
+                }
+                if (ImGui::BeginPopupContextItem("##line-menu")) {
+                    if (!picked(entry)) {
+                        logSelectFrom_ = entry.sequence;
+                        logSelectTo_ = entry.sequence;
+                    }
+                    if (ImGui::MenuItem("Copy selected", "Ctrl+C")) {
+                        copyLines(false);
+                    }
+                    if (ImGui::MenuItem("Copy all")) {
+                        copyLines(true);
+                    }
+                    ImGui::EndPopup();
+                }
+                ImGui::SetCursorPos(at);
+                ImGui::TextColored(color, "%s", text.c_str());
+                ImGui::PopID();
+            }
+        }
+        // Follow new lines only while nothing is picked and the view is at the
+        // bottom, so a selection is not scrolled away while it is being made.
+        if (!anyPicked && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f) {
+            ImGui::SetScrollHereY(1.0f);
+        }
+    }
+    ImGui::EndChild();
+    ImGui::End();
+}
+
 void App::frame() {
     pumpTasks();
     applyPendingUiFont();
@@ -1107,31 +1233,7 @@ void App::frame() {
 
     ImGui::End();
 
-    if (showLogWindow_) {
-        ImGui::SetNextWindowSize(ImVec2(900, 460), ImGuiCond_FirstUseEver);
-        if (ImGui::Begin("Log", &showLogWindow_)) {
-            const auto entries = log::recent();
-            if (ImGui::BeginChild("##logscroll", ImVec2(0, 0), ImGuiChildFlags_None,
-                                  ImGuiWindowFlags_HorizontalScrollbar)) {
-                for (const auto& entry : entries) {
-                    ImVec4 color = theme::kMuted;
-                    switch (entry.level) {
-                    case log::Level::Warn: color = theme::kPending; break;
-                    case log::Level::Error: color = theme::kFailed; break;
-                    case log::Level::Info: color = ImGui::GetStyleColorVec4(ImGuiCol_Text); break;
-                    default: break;
-                    }
-                    ImGui::TextColored(color, "%s  %-5s  %s", entry.timestamp.c_str(),
-                                       log::levelName(entry.level), entry.message.c_str());
-                }
-                if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f) {
-                    ImGui::SetScrollHereY(1.0f);
-                }
-            }
-            ImGui::EndChild();
-        }
-        ImGui::End();
-    }
+    drawLogWindow();
 
     if (showHelpWindow_) {
         drawHelpWindow(*this, showHelpWindow_, helpTab_);

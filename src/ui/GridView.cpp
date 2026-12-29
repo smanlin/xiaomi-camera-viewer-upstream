@@ -349,6 +349,10 @@ void handleKeys(App& app, size_t reachable) {
         ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) {
         return;
     }
+    // Nor are keys meant for the log window, where Ctrl+C copies lines.
+    if (app.logWindowFocused()) {
+        return;
+    }
 
     auto& streams = app.streams();
     const int selected = app.selected();

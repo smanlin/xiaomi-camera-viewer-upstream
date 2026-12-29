@@ -302,6 +302,9 @@ public:
     void setFullscreenTile(bool value) { fullscreenTile_ = value; }
 
     bool showCameraControls() const { return config_.showCameraControls; }
+    // The log window had the keyboard last frame, so the grid leaves keys alone:
+    // Ctrl+C there copies lines, and must not also toggle the camera controls.
+    bool logWindowFocused() const { return logWindowFocused_; }
     void setShowCameraControls(bool value) {
         if (config_.showCameraControls == value) {
             return;
@@ -346,6 +349,7 @@ private:
     // ImGui draws a menu item's shortcut as a label and does nothing else with
     // it, so the keys the menus advertise are answered here.
     void handleGlobalKeys();
+    void drawLogWindow();
 
     void drawMenuBar();
     void applyUiScale();
@@ -419,6 +423,10 @@ private:
     WINDOWPLACEMENT fullscreenRestore_{};
     LONG_PTR fullscreenRestoreStyle_ = 0;
     bool showLogWindow_ = false;
+    bool logWindowFocused_ = false;
+    // Lines picked in the log window, by Entry::sequence; 0 when none.
+    uint64_t logSelectFrom_ = 0;
+    uint64_t logSelectTo_ = 0;
     bool showHelpWindow_ = false;
     int playbackSelected_ = 0;
     bool playbackFocused_ = false;
