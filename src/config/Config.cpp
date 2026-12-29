@@ -229,9 +229,13 @@ SdPlaybackQuirks sdPlaybackQuirks(const std::string& model) {
         // Not measured on hardware. Its card's index reads over TCP like the
         // CW400's (issue #17's diagnostics), and Mi Home's plugin plays it with
         // autoswitchtolive 0, offset and speed, as it does the 2K Pro.
+        // Its timeline's detections come from the cloud's alarm event list,
+        // read with the same request as the EC6's plugin makes (1021735
+        // shares that code), so they are there only while the alarm is on.
         quirks.autoSwitchToLive = false;
         quirks.seeksInClip = true;
         quirks.fastSpeeds = true;
+        quirks.cloudEvents = true;
     } else if (isEc3(model)) {
         // Confirmed on a camera in issue #19, whose diagnostics showed it
         // choosing UDP for every session and its index (about 9,600 clips)
