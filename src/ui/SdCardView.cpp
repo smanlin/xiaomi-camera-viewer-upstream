@@ -1032,6 +1032,69 @@ bool jumpToEventRun(App& app, int direction) {
     return true;
 }
 
+// Shows where the card holds recordings, as a band along the foot of the bar:
+// grey for a clip with nothing detected in it, the colour of its most telling
+// detection otherwise. A detection then spans its whole clip, which the
+// detections themselves cannot show: the card's event index gives only the
+// second, and the cloud's alarm list gives no length for most cameras. On a
+// camera that records only on motion the band is also the only sign, with the
+// lists hidden, of where anything was recorded at all.
+void drawClipBars(const Browser& state, const BarMap& map) {
+    if (!map.valid() || state.clips.empty()) {
+        return;
+    }
+    // Far enough back to catch a clip that starts before the bar and runs onto it.
+    constexpr int64_t kLongestClip = 3600;
+    auto it = std::lower_bound(
+        state.clips.begin(), state.clips.end(), map.begin - kLongestClip,
+        [](const SdClip& clip, int64_t instant) { return clip.start < instant; });
+
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float top = min.y + (max.y - min.y) * 0.72f;
+    const float bottom = max.y - 2.0f;
+    const auto colourOf = [](const SdClip& clip) {
+        const KindLabel label = kindLabel(clip);
+        ImVec4 colour = label.text != nullptr ? label.color : theme::kMuted;
+        colour.w = label.text != nullptr ? 0.65f : 0.35f;
+        return ImGui::GetColorU32(colour);
+    };
+
+    draw->PushClipRect(min, max, true);
+    // Clips that follow on with the same colour are drawn as one: a day of
+    // back-to-back minutes is a thousand rectangles otherwise, and the seams
+    // between them flicker as the bar is zoomed.
+    bool open = false;
+    int64_t runStart = 0;
+    int64_t runEnd = 0;
+    ImU32 runColour = 0;
+    const auto flush = [&] {
+        if (open) {
+            const float x = map.xAt(runStart);
+            const float right = std::max(x + 1.0f, map.xAt(runEnd));
+            draw->AddRectFilled(ImVec2(x, top), ImVec2(right, bottom), runColour);
+        }
+    };
+    for (; it != state.clips.end() && it->start <= map.end; ++it) {
+        if (it->end() < map.begin) {
+            continue;
+        }
+        const ImU32 colour = colourOf(*it);
+        if (open && colour == runColour && it->start <= runEnd + 1) {
+            runEnd = std::max(runEnd, it->end());
+            continue;
+        }
+        flush();
+        open = true;
+        runStart = it->start;
+        runEnd = it->end();
+        runColour = colour;
+    }
+    flush();
+    draw->PopClipRect();
+}
+
 // Marks each detection the bar shows, drawn just after the slider, in the
 // kind's colour. A detection the cloud keeps a clip for is as wide as the clip;
 // the card's own index gives only the moment, a thin line.
@@ -1347,6 +1410,7 @@ void drawSeekBar(App& app) {
         if (haveRange) {
             const BarMap map = barMap(viewBegin, viewEnd);
             handleBarWheel(seeking, map);
+            drawClipBars(state, map);
             drawEventMarks(app, map);
             ImGui::SetItemTooltip(
                 "%s\n%s",
