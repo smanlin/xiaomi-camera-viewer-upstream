@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cmath>
 #include <exception>
 #include <format>
 #include <iterator>
@@ -727,8 +728,11 @@ void SdPlayer::loadEventDay(const std::string& day) {
             }
             const int64_t at = entry.value("start", int64_t{0});
             const int32_t kind = entry.value("kind", kSdKindPlain);
+            const double length = entry.value("duration", 0.0);
             if (at > 0) {
-                events_.push_back(SdEvent{at, kind});
+                events_.push_back(SdEvent{
+                    at, kind,
+                    static_cast<int32_t>(std::lround(std::clamp(length, 0.0, 86400.0)))});
             }
             const auto after = std::upper_bound(
                 clips_.begin(), clips_.end(), at,

@@ -214,6 +214,9 @@ struct AppConfig {
     // Magnification used while the right mouse button is held over live video.
     // It is intentionally config-file-only for now; 1.0 disables magnification.
     float liveViewZoom = 2.0f;
+    // The day, hour and clip lists left of the SD card picture, hidden; the day
+    // is then picked beside Go to.
+    bool sdBrowserHidden = false;
 
     // The SD card browser's day and hour lists, as dragged by the bars under
     // them. Kept in rows, not pixels, so they follow the font size; zero means

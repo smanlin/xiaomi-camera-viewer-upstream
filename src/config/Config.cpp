@@ -428,6 +428,7 @@ AppConfig AppConfig::load(const std::filesystem::path& path) {
     config.sdHourRows = listRows("sd_hour_rows");
     config.sdHoursOldestFirst = root.value("sd_hours_oldest_first", false);
     config.sdClipsNewestFirst = root.value("sd_clips_newest_first", false);
+    config.sdBrowserHidden = root.value("sd_browser_hidden", false);
     config.recordingsDir = root.value("recordings_dir", std::string{});
 
     XV_INFO("loaded config with {} camera(s) from {}", config.cameras.size(), path.string());
@@ -480,6 +481,7 @@ bool AppConfig::save(const std::filesystem::path& path) const {
     root["sd_hour_rows"] = sdHourRows;
     root["sd_hours_oldest_first"] = sdHoursOldestFirst;
     root["sd_clips_newest_first"] = sdClipsNewestFirst;
+    root["sd_browser_hidden"] = sdBrowserHidden;
 
     // Only written when it has been changed from the default, so the default can
     // still move with the user's Videos folder.
