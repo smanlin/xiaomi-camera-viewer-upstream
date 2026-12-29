@@ -313,6 +313,15 @@ void drawToolbar(App& app) {
         }
         ImGui::SameLine();
 
+        bool lists = !app.config().sdBrowserHidden;
+        if (ImGui::Checkbox(i18n::tr("Clip list"), &lists)) {
+            app.config().sdBrowserHidden = !lists;
+            app.config().save();
+        }
+        ImGui::SetItemTooltip("%s", i18n::tr("Shows the Day, Hour and Clip lists left of the picture. "
+                                             "While they are hidden, the day is picked beside Go to."));
+        ImGui::SameLine();
+
         // The moment on screen, which is the whole point of the screen: a
         // recording without a time on it is just video.
         if (status.position > 0) {
@@ -682,6 +691,8 @@ struct SdSeekState {
     // bar, or a jump, from browsing elsewhere on it.
     int64_t lastAt = 0;
     int64_t lastRequested = 0;
+    // The view's start when a drag along the time labels began.
+    int64_t dragFrom = 0;
 };
 
 // Padding inside the seek bar's frame, shared with the room reserved for it.
@@ -812,16 +823,35 @@ void handleBarWheel(SdSeekState& s, const BarMap& map) {
 
 // Time labels under the bar, at the widest round step that leaves room for
 // each: a minute when zoomed right in, up to every few hours for a whole day.
-void drawBarTicks(const BarMap& map, LocalClock& clock) {
+// Dragging them moves a zoomed bar, where a drag on the bar itself would pick
+// the playback position instead.
+void drawBarTicks(SdSeekState& s, const BarMap& map, LocalClock& clock) {
     const ImVec2 row = ImGui::GetCursorScreenPos();
     constexpr float kTick = 3.0f;
-    ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetTextLineHeight() + kTick));
+    ImGui::InvisibleButton("##sd-ticks", ImVec2(std::max(ImGui::GetContentRegionAvail().x, 1.0f),
+                                                ImGui::GetTextLineHeight() + kTick));
     if (!map.valid()) {
         return;
     }
+    const double perSecond = map.usable / static_cast<double>(map.end - map.begin);
+    if (ImGui::IsItemActivated()) {
+        s.dragFrom = s.viewBegin;
+    }
+    if (ImGui::IsItemActive()) {
+        const int64_t span = s.viewEnd - s.viewBegin;
+        const float moved = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0f).x;
+        s.viewBegin = s.dragFrom - static_cast<int64_t>(std::llround(moved / perSecond));
+        s.viewEnd = s.viewBegin + span;
+        clampView(s);
+    }
+    if (s.viewBegin > s.dayBegin || s.viewEnd < s.dayEnd) {
+        if (ImGui::IsItemHovered() || ImGui::IsItemActive()) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        }
+        ImGui::SetItemTooltip("%s", i18n::tr("Drag to move along the bar."));
+    }
     constexpr int64_t kSteps[] = {60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200};
     const float room = ImGui::CalcTextSize("00:00").x + 16.0f;
-    const double perSecond = map.usable / static_cast<double>(map.end - map.begin);
     int64_t step = kSteps[std::size(kSteps) - 1];
     for (const int64_t candidate : kSteps) {
         if (static_cast<double>(candidate) * perSecond >= room) {
@@ -1011,25 +1041,37 @@ bool jumpToEventRun(App& app, int direction) {
 }
 
 // Marks each detection the bar shows, drawn just after the slider, in the
-// kind's colour.
+// kind's colour. A detection the cloud keeps a clip for is as wide as the clip;
+// the card's own index gives only the moment, a thin line.
 void drawEventMarks(App& app, const BarMap& map) {
     if (!map.valid()) {
         return;
     }
-    const std::vector<SdEvent> marks = app.sdPlayer().events(map.begin, map.end);
+    // Far enough back to catch a long clip that runs onto the bar.
+    constexpr int64_t kLongestMark = 3600;
+    std::vector<SdEvent> marks = app.sdPlayer().events(map.begin - kLongestMark, map.end);
     if (marks.empty()) {
         return;
     }
+    // Longest first, so a short mark stays on top of a long one it falls in.
+    std::stable_sort(marks.begin(), marks.end(),
+                     [](const SdEvent& a, const SdEvent& b) { return a.duration > b.duration; });
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float top = min.y + (max.y - min.y) * 0.55f;
     const float bottom = max.y - 2.0f;
+    draw->PushClipRect(min, max, true);
     for (const SdEvent& mark : marks) {
+        if (mark.at + mark.duration < map.begin) {
+            continue;
+        }
         const float x = map.xAt(mark.at);
-        draw->AddRectFilled(ImVec2(x - 1.0f, top), ImVec2(x + 1.0f, bottom),
+        const float right = std::max(x + 1.0f, map.xAt(mark.at + mark.duration));
+        draw->AddRectFilled(ImVec2(x - 1.0f, top), ImVec2(right, bottom),
                             ImGui::GetColorU32(kindLabel(mark.kind, true).color));
     }
+    draw->PopClipRect();
 }
 
 void handleSeekKeys(App& app) {
@@ -1168,10 +1210,42 @@ void drawSeekBar(App& app) {
             ImGui::SameLine();
         }
 
-        // Straight to a moment, rather than through day, hour and clip.
+        // With the lists hidden, the day the bar shows is picked here.
         SdGoToState& goTo = sdGoToState();
         const bool canGo = !state.days.empty();
         ImGui::BeginDisabled(!canGo);
+        if (app.config().sdBrowserHidden && canGo) {
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(i18n::tr("Day"));
+            ImGui::SameLine();
+            const auto dayLabel = [&](int i) {
+                const Day& day = state.days[static_cast<size_t>(i)];
+                return std::format("{}  ({})", day.label, day.clips);
+            };
+            const bool picked = state.day >= 0 && state.day < static_cast<int>(state.days.size());
+            const std::string current = picked ? dayLabel(state.day) : std::string{};
+            ImGui::SetNextItemWidth(ImGui::CalcTextSize(dayLabel(0).c_str()).x +
+                                    ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 4.0f);
+            if (ImGui::BeginCombo("##sd-day", current.c_str())) {
+                for (int i = 0; i < static_cast<int>(state.days.size()); ++i) {
+                    const bool selected = state.day == i;
+                    if (ImGui::Selectable(dayLabel(i).c_str(), selected)) {
+                        const Day& day = state.days[static_cast<size_t>(i)];
+                        state.day = i;
+                        state.hour = day.hours.empty() ? -1 : 0;
+                    }
+                    if (selected) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            ImGui::Dummy(ImVec2(8.0f, 0.0f));
+            ImGui::SameLine();
+        }
+
+        // Straight to a moment, rather than through day, hour and clip.
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(i18n::tr("Go to"));
         ImGui::SameLine();
@@ -1179,8 +1253,11 @@ void drawSeekBar(App& app) {
         bool go = ImGui::InputTextWithHint("##sd-goto", i18n::tr("HH:MM:SS or YYYY-MM-DD HH:MM"),
                                            goTo.text, sizeof(goTo.text),
                                            ImGuiInputTextFlags_EnterReturnsTrue);
-        ImGui::SetItemTooltip("%s", i18n::tr("A time alone is on the day picked on the left. "
-                                             "Enter plays from there."));
+        ImGui::SetItemTooltip("%s", app.config().sdBrowserHidden
+                                        ? i18n::tr("A time alone is on the day picked beside it. "
+                                                   "Enter plays from there.")
+                                        : i18n::tr("A time alone is on the day picked on the left. "
+                                                   "Enter plays from there."));
         ImGui::SameLine();
         go = ImGui::Button(i18n::tr("Go")) || go;
         if (go) {
@@ -1286,9 +1363,10 @@ void drawSeekBar(App& app) {
                                "Shift+Left and Shift+Right step 10 seconds.")
                     : i18n::tr("The camera plays from the start of the clip covering this "
                                "moment. Left and Right skip a clip."),
-                i18n::tr("The wheel or Ctrl+wheel zooms the bar; once zoomed in, "
-                         "Shift+wheel moves along it. Right-click shows the whole day."));
-            drawBarTicks(map, clock);
+                i18n::tr("The wheel or Ctrl+wheel zooms the bar; once zoomed in, Shift+wheel or "
+                         "dragging the times under it moves along it. Right-click shows the "
+                         "whole day."));
+            drawBarTicks(seeking, map, clock);
         }
         ImGui::EndDisabled();
     }
@@ -1401,8 +1479,11 @@ void drawSdCardView(App& app) {
                               2.0f * style.ChildBorderSize;
     const float height = std::max(80.0f, ImGui::GetContentRegionAvail().y - seekReserve);
 
-    const int64_t chosen = drawBrowser(app, height);
-    ImGui::SameLine();
+    int64_t chosen = 0;
+    if (!app.config().sdBrowserHidden) {
+        chosen = drawBrowser(app, height);
+        ImGui::SameLine();
+    }
     drawPicture(app, height);
 
     if (chosen > 0) {

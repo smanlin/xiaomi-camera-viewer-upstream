@@ -66,6 +66,9 @@ struct SdClip {
 struct SdEvent {
     int64_t at = 0; // Unix seconds
     int32_t kind = kSdKindPlain;
+    // Seconds of the clip the alarm uploaded, from the cloud's event list; 0
+    // where the card's own event index gives only the moment.
+    int32_t duration = 0;
 };
 
 // Detections closer together than this belong to one run -- one person

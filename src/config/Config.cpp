@@ -352,6 +352,7 @@ AppConfig AppConfig::load(const std::filesystem::path& path) {
         XV_WARN("live_view_zoom must be at least 1.0; using the default 2.0");
         config.liveViewZoom = 2.0f;
     }
+    config.sdBrowserHidden = root.value("sd_browser_hidden", false);
     config.recordingsDir = root.value("recordings_dir", std::string{});
 
     XV_INFO("loaded config with {} camera(s) from {}", config.cameras.size(), path.string());
@@ -400,6 +401,7 @@ bool AppConfig::save(const std::filesystem::path& path) const {
     root["ui_chinese"] = uiChinese;
     root["auto_update_check"] = autoUpdateCheck;
     root["live_view_zoom"] = liveViewZoom;
+    root["sd_browser_hidden"] = sdBrowserHidden;
 
     // Only written when it has been changed from the default, so the default can
     // still move with the user's Videos folder.

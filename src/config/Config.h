@@ -187,6 +187,9 @@ struct AppConfig {
     // Magnification used while the right mouse button is held over live video.
     // It is intentionally config-file-only for now; 1.0 disables magnification.
     float liveViewZoom = 2.0f;
+    // The day, hour and clip lists left of the SD card picture, hidden; the day
+    // is then picked beside Go to.
+    bool sdBrowserHidden = false;
 
     // Where recordings are written. Empty means the default, which is a folder
     // in the user's Videos library: recordings are large and belong where the
