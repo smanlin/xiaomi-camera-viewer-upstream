@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <string>
@@ -21,6 +22,9 @@ struct Entry {
     Level level;
     std::string timestamp;
     std::string message;
+    // Counts up from 1 for every line written, so a line keeps its identity as
+    // older ones drop out of the retained tail; the viewer selects by it.
+    uint64_t sequence = 0;
 };
 
 // Opens the log file and starts capturing. Safe to call once at startup.

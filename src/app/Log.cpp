@@ -17,6 +17,7 @@ struct State {
     std::mutex mutex;
     std::ofstream file;
     std::deque<Entry> retained;
+    uint64_t written = 0;
 };
 
 State& state() {
@@ -69,7 +70,7 @@ void write(Level level, std::string_view message) {
     auto& s = state();
     std::scoped_lock lock(s.mutex);
 
-    Entry entry{level, nowStamp(), std::string(message)};
+    Entry entry{level, nowStamp(), std::string(message), ++s.written};
     const std::string line = std::format("{} [{:<5}] {}", entry.timestamp, levelName(level), entry.message);
 
     if (s.file.is_open()) {
